@@ -5,42 +5,52 @@ import com.auth0.jwt.JWT;
 import com.auth0.jwt.JWTVerifier;
 import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.interfaces.DecodedJWT;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
-import java.util.Date;
+import java.time.Instant;
+import java.util.Objects;
 
 @Service
 public class TokenService {
-    private final String secret = "MY-SUPER-SECRET-1234";
+    private final String issuer;
+    private final long expirationSeconds;
+    private final Algorithm algorithm;
+    private final JWTVerifier verifier;
+
+    public TokenService(
+            @Value("${jwt.secret}") String secret,
+            @Value("${jwt.issuer}") String issuer,
+            @Value("${jwt.expiration-seconds:3600}") long expirationSeconds) {
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalArgumentException("A propriedade jwt.secret não pode estar vazia.");
+        }
+        if (expirationSeconds <= 0) {
+            throw new IllegalArgumentException("A propriedade jwt.expiration-seconds deve ser maior que zero.");
+        }
+        this.issuer = issuer;
+        this.expirationSeconds = expirationSeconds;
+        this.algorithm = Algorithm.HMAC512(secret);
+        this.verifier = JWT.require(this.algorithm)
+                .withIssuer(this.issuer)
+                .build();
+    }
+
     public String generateToken(Usuario usuario) {
-        Algorithm algorithm = Algorithm.HMAC512(secret);
+        Objects.requireNonNull(usuario, "Usuário não pode ser nulo.");
+        Objects.requireNonNull(usuario.getId(), "ID do usuário não pode ser nulo.");
+
+        Instant agora = Instant.now();
         return JWT.create()
-                .withIssuer("ACME.COM")
+                .withIssuer(issuer)
                 .withSubject(usuario.getId().toString())
-                .withExpiresAt(new Date(System.currentTimeMillis() + 1000 * 60 * 60 * 24 * 7))
-                .withIssuedAt(LocalDateTime.now().toInstant(ZoneOffset.UTC))
+                .withIssuedAt(agora)
+                .withExpiresAt(agora.plusSeconds(expirationSeconds))
                 .withClaim("email", usuario.getEmail())
                 .sign(algorithm);
     }
-    public DecodedJWT isValid(String token) {
-        DecodedJWT decodedJWT;
-        String valid = startsWithBearer(token);
-        Algorithm algorithm = Algorithm.HMAC512(secret);
-        JWTVerifier verifier = JWT.require(algorithm)
-                .withIssuer("ACME.COM")
-                .build();
-        decodedJWT = verifier.verify(valid);
-        return decodedJWT;
-    }
-    public String getUsuario(DecodedJWT decodedJWT) {
-        return decodedJWT.getSubject();
-    }
-    private String startsWithBearer(String token){
-        if(!token.startsWith("Bearer")){
-            throw new IllegalArgumentException("Invalid Token") ;
-        }
-        return token.replace("Bearer", "").trim();
+
+    public DecodedJWT validarToken(String token) {
+        return verifier.verify(token);
     }
 }

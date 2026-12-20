@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,31 +17,36 @@ import java.io.File;
 import java.util.List;
 import java.util.Optional;
 
-@RestController  @RequestMapping("/api/carros")
-@RequiredArgsConstructor  @CrossOrigin(origins = "*")
+@RestController
+@RequestMapping("/api/carros")
+@RequiredArgsConstructor
 public class CarroController {
     private final CarroService carroService;
     private final CsvService csvService;
 
-
     @GetMapping("/search")
     public ResponseEntity<List<Carro>> search(
-            @RequestHeader(value = "modelo", required = false) Optional<String> modelo,
-            @RequestHeader(value = "fabricante", required = false) Optional<String> fabricante,
-            @RequestHeader(value = "pais", required = false) Optional<String> pais) {
-
-        CriteriaRequest criteriaRequest = new CriteriaRequest(modelo, fabricante,pais);
+            @RequestParam(value = "modelo", required = false) Optional<String> modelo,
+            @RequestParam(value = "fabricante", required = false) Optional<String> fabricante,
+            @RequestParam(value = "pais", required = false) Optional<String> pais) {
+        CriteriaRequest criteriaRequest = new CriteriaRequest(modelo, fabricante, pais);
         List<Carro> search = carroService.search(criteriaRequest);
         return ResponseEntity.ok(search);
     }
+
     @GetMapping
-    public ResponseEntity<List<Carro>> listarTodos(@RequestHeader(value = "page", defaultValue = "0") String page,
-                                                   @RequestHeader(value = "size", defaultValue = "10") String size) {
+    public ResponseEntity<List<Carro>> listarTodos(
+            @RequestParam(value = "page", defaultValue = "0") int page,
+            @RequestParam(value = "size", defaultValue = "10") int size) {
+        if (page < 0 || size <= 0) {
+            return ResponseEntity.badRequest().build();
+        }
         HttpHeaders headers = new HttpHeaders();
         headers.add("X-Total-Count", String.valueOf(carroService.count()));
-        List<Carro> allCarros = carroService.getAllPaginado(Integer.parseInt(page), Integer.parseInt(size));
-        return ResponseEntity.ok(allCarros);
+        List<Carro> allCarros = carroService.getAllPaginado(page, size);
+        return ResponseEntity.ok().headers(headers).body(allCarros);
     }
+
     @GetMapping("/{id}")
     public ResponseEntity<Carro> buscarPorId(@PathVariable Long id) {
         try {
@@ -76,6 +82,7 @@ public class CarroController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
     }
+
     @GetMapping("/export-cars")
     public ResponseEntity<FileSystemResource> exportCharacters() {
         String filePath = "carros.csv";
@@ -83,7 +90,8 @@ public class CarroController {
         File file = new File(filePath);
         FileSystemResource fileSystemResource = new FileSystemResource(file);
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=" + file.getName())
+                .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + file.getName() + "\"")
                 .body(fileSystemResource);
     }
 }
