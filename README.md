@@ -24,8 +24,8 @@ Certifique-se de ter as seguintes ferramentas instaladas:
 #### Clonando o Repositório
 
 ```bash
-git clone https://github.com/leoinfnet/trabalho_final_react_noite.git
-cd projeto-carro-fabricante
+git clone https://github.com/Robsonbp/api-cars-infnet.git
+cd api-cars-infnet
 ```
 
 #### Contruindo com Maven
@@ -46,12 +46,3 @@ docker run -p 8080:8080 leogloriainfnet/cars:tagname
 
 ## 📦 Testando
 Na pasta [collections](https://github.com/leoinfnet/trabalho_final_react_noite/tree/main/collections) existem dois arquivos para serem importados tanto no postman quanto no insomnia com exemplos de todas as urls.
-
-
-
----
-⌨️ com ❤️ por [Leonardo Gloria] 😊
-
-
-
-
